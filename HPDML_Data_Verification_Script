@@ -1,0 +1,553 @@
+"""
+HPDML Data Verification Script
+Verifies temporal sequences and graph structures for research compliance
+"""
+
+import numpy as np
+import pickle
+import json
+from pathlib import Path
+import pandas as pd
+from typing import Dict, List, Any
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+class HPDMLDataVerifier:
+    """Comprehensive verification of sequences and graph structures"""
+    
+    def __init__(self, data_dir: str = "./"):
+        self.data_dir = Path(data_dir)
+        self.verification_results = {}
+        
+    def verify_sequences(self) -> Dict[str, Any]:
+        """Verify temporal sequences for LSTM branch"""
+        print("🔍 VERIFYING TEMPORAL SEQUENCES")
+        print("=" * 60)
+        
+        sequences_dir = self.data_dir / 'sequences'
+        results = {}
+        
+        for dataset_type in ['training', 'validation', 'test']:
+            print(f"\n📊 Verifying {dataset_type} sequences...")
+            
+            try:
+                # Load sequences
+                sequences_path = sequences_dir / f'{dataset_type}_sequences.npy'
+                labels_path = sequences_dir / f'{dataset_type}_labels.npy'
+                rewards_path = sequences_dir / f'{dataset_type}_rewards.npy'
+                
+                sequences = np.load(sequences_path)
+                labels = np.load(labels_path)
+                rewards = np.load(rewards_path)
+                
+                # Basic verification
+                sequence_stats = {
+                    'count': len(sequences),
+                    'shape': sequences.shape,
+                    'sequence_length': sequences.shape[1],
+                    'features_dim': sequences.shape[2],
+                    'dtype': sequences.dtype,
+                    'labels_count': len(labels),
+                    'rewards_count': len(rewards),
+                    'labels_unique': np.unique(labels),
+                    'rewards_unique': np.unique(rewards),
+                    'rewards_distribution': dict(zip(*np.unique(rewards, return_counts=True))),
+                    'labels_distribution': dict(zip(*np.unique(labels, return_counts=True))),
+                    'nan_count': np.isnan(sequences).sum(),
+                    'inf_count': np.isinf(sequences).sum(),
+                    'min_value': sequences.min(),
+                    'max_value': sequences.max(),
+                    'mean_value': sequences.mean(),
+                    'std_value': sequences.std()
+                }
+                
+                # Check compliance
+                compliance_checks = {
+                    'shape_correct': sequences.shape[1:] == (10, 52),
+                    'no_nan_values': sequence_stats['nan_count'] == 0,
+                    'no_inf_values': sequence_stats['inf_count'] == 0,
+                    'rewards_correct': set(sequence_stats['rewards_unique']).issubset({1.0, 1.5, 3.0}),
+                    'consistent_lengths': len(sequences) == len(labels) == len(rewards),
+                    'feature_range_reasonable': (sequence_stats['min_value'] > -1000 and 
+                                               sequence_stats['max_value'] < 1000)
+                }
+                
+                sequence_stats['compliance_checks'] = compliance_checks
+                sequence_stats['all_checks_passed'] = all(compliance_checks.values())
+                
+                results[dataset_type] = sequence_stats
+                
+                # Print results
+                print(f"   ✅ Sequences: {sequence_stats['count']:,}")
+                print(f"   📐 Shape: {sequence_stats['shape']}")
+                print(f"   🎯 Reward distribution: {sequence_stats['rewards_distribution']}")
+                print(f"   🏷️  Label distribution: {sequence_stats['labels_distribution']}")
+                print(f"   📊 Stats: min={sequence_stats['min_value']:.3f}, max={sequence_stats['max_value']:.3f}")
+                print(f"   🔍 Compliance: {'✅ ALL' if sequence_stats['all_checks_passed'] else '❌ ISSUES'}")
+                
+                if not sequence_stats['all_checks_passed']:
+                    for check, passed in compliance_checks.items():
+                        status = "✅" if passed else "❌"
+                        print(f"      {status} {check}")
+                        
+            except Exception as e:
+                print(f"   ❌ Error verifying {dataset_type}: {e}")
+                results[dataset_type] = {'error': str(e)}
+        
+        self.verification_results['sequences'] = results
+        return results
+    
+    def verify_graphs(self) -> Dict[str, Any]:
+        """Verify graph structures for GNN branch"""
+        print("\n🔍 VERIFYING GRAPH STRUCTURES")
+        print("=" * 60)
+        
+        graphs_dir = self.data_dir / 'graphs'
+        results = {}
+        
+        # Table 3.6 specifications
+        table_specs = {
+            'training': {'nodes': 200, 'edges': 987, 'features': 52},
+            'validation': {'nodes': 200, 'edges': 983, 'features': 52},
+            'test': {'nodes': 200, 'edges': 981, 'features': 52}
+        }
+        
+        for dataset_type in ['training', 'validation', 'test']:
+            print(f"\n📊 Verifying {dataset_type} graph...")
+            
+            try:
+                graph_path = graphs_dir / f'{dataset_type}_graph_data.pkl'
+                
+                with open(graph_path, 'rb') as f:
+                    graph_data = pickle.load(f)
+                
+                # Extract components
+                node_features = graph_data['node_features']
+                edges = graph_data['edges']
+                edge_weights = graph_data['edge_weights']
+                node_labels = graph_data['node_labels']
+                
+                # Basic verification
+                graph_stats = {
+                    'nodes_count': len(node_features),
+                    'edges_count': len(edges),
+                    'features_dim': node_features.shape[1],
+                    'node_features_shape': node_features.shape,
+                    'edges_shape': edges.shape,
+                    'edge_weights_shape': edge_weights.shape,
+                    'node_labels_count': len(node_labels),
+                    'node_labels_unique': np.unique(node_labels),
+                    'node_labels_distribution': dict(zip(*np.unique(node_labels, return_counts=True))),
+                    'edge_weight_min': edge_weights.min(),
+                    'edge_weight_max': edge_weights.max(),
+                    'edge_weight_mean': edge_weights.mean(),
+                    'node_features_min': node_features.min(),
+                    'node_features_max': node_features.max(),
+                    'node_features_mean': node_features.mean(),
+                    'has_self_loops': any(edges[:, 0] == edges[:, 1]),
+                    'is_directed': len(np.unique(edges, axis=0)) == len(edges),
+                    'graph_density': (2 * len(edges)) / (len(node_features) * (len(node_features) - 1))
+                }
+                
+                # Check Table 3.6 compliance
+                target = table_specs[dataset_type]
+                compliance_checks = {
+                    'nodes_correct': graph_stats['nodes_count'] == target['nodes'],
+                    'edges_correct': graph_stats['edges_count'] == target['edges'],
+                    'features_correct': graph_stats['features_dim'] == target['features'],
+                    'weight_range_correct': (graph_stats['edge_weight_min'] >= 1.0 and 
+                                           graph_stats['edge_weight_max'] <= 9.0),
+                    'no_self_loops': not graph_stats['has_self_loops'],
+                    'consistent_sizes': (graph_stats['nodes_count'] == graph_stats['node_labels_count'] and
+                                       graph_stats['edges_count'] == len(edge_weights)),
+                    'feature_range_reasonable': (graph_stats['node_features_min'] > -10 and 
+                                               graph_stats['node_features_max'] < 10)
+                }
+                
+                graph_stats['compliance_checks'] = compliance_checks
+                graph_stats['all_checks_passed'] = all(compliance_checks.values())
+                graph_stats['table_3_6_specs'] = target
+                
+                results[dataset_type] = graph_stats
+                
+                # Print results
+                print(f"   ✅ Nodes: {graph_stats['nodes_count']}")
+                print(f"   🔗 Edges: {graph_stats['edges_count']}")
+                print(f"   📐 Features: {graph_stats['features_dim']}")
+                print(f"   ⚖️  Weight range: {graph_stats['edge_weight_min']:.1f}-{graph_stats['edge_weight_max']:.1f}")
+                print(f"   🏷️  Label distribution: {graph_stats['node_labels_distribution']}")
+                print(f"   📊 Density: {graph_stats['graph_density']:.3f}")
+                print(f"   🔍 Compliance: {'✅ ALL' if graph_stats['all_checks_passed'] else '❌ ISSUES'}")
+                
+                if not graph_stats['all_checks_passed']:
+                    for check, passed in compliance_checks.items():
+                        status = "✅" if passed else "❌"
+                        print(f"      {status} {check}")
+                        
+            except Exception as e:
+                print(f"   ❌ Error verifying {dataset_type} graph: {e}")
+                results[dataset_type] = {'error': str(e)}
+        
+        self.verification_results['graphs'] = results
+        return results
+    
+    def verify_data_integrity(self) -> Dict[str, Any]:
+        """Verify overall data integrity and relationships"""
+        print("\n🔍 VERIFYING DATA INTEGRITY")
+        print("=" * 60)
+        
+        integrity_results = {}
+        
+        try:
+            # Check sequence-graph consistency
+            seq_results = self.verification_results.get('sequences', {})
+            graph_results = self.verification_results.get('graphs', {})
+            
+            integrity_checks = {}
+            
+            for dataset_type in ['training', 'validation', 'test']:
+                seq_data = seq_results.get(dataset_type, {})
+                graph_data = graph_results.get(dataset_type, {})
+                
+                if 'error' not in seq_data and 'error' not in graph_data:
+                    checks = {
+                        'both_exist': True,
+                        'feature_dims_match': seq_data.get('features_dim', 0) == graph_data.get('features_dim', 1),
+                        'rewards_implemented': len(seq_data.get('rewards_unique', [])) > 0,
+                        'labels_consistent': (set(seq_data.get('labels_unique', [])) == 
+                                           set(graph_data.get('node_labels_unique', [])))
+                    }
+                    integrity_checks[dataset_type] = checks
+                else:
+                    integrity_checks[dataset_type] = {'both_exist': False}
+            
+            integrity_results['cross_validation'] = integrity_checks
+            
+            # Print integrity results
+            for dataset_type, checks in integrity_checks.items():
+                print(f"\n📋 {dataset_type.upper()} Integrity:")
+                all_passed = all(checks.values())
+                status = "✅" if all_passed else "❌"
+                print(f"   Overall: {status}")
+                
+                for check, passed in checks.items():
+                    status = "✅" if passed else "❌"
+                    print(f"   {status} {check}")
+        
+        except Exception as e:
+            print(f"   ❌ Integrity check error: {e}")
+            integrity_results['error'] = str(e)
+        
+        self.verification_results['integrity'] = integrity_results
+        return integrity_results
+    
+    def generate_summary_report(self):
+        """Generate comprehensive summary report"""
+        print("\n" + "=" * 80)
+        print("🎯 HPDML DATA VERIFICATION SUMMARY REPORT")
+        print("=" * 80)
+        
+        # Sequences Summary
+        print("\n📊 TEMPORAL SEQUENCES SUMMARY")
+        print("-" * 50)
+        seq_results = self.verification_results.get('sequences', {})
+        
+        headers = ["Dataset", "Sequences", "Shape", "Rewards", "Labels", "Status"]
+        print(f"{headers[0]:<12} {headers[1]:<12} {headers[2]:<15} {headers[3]:<15} {headers[4]:<15} {headers[5]:<10}")
+        print("-" * 80)
+        
+        for dataset_type in ['training', 'validation', 'test']:
+            data = seq_results.get(dataset_type, {})
+            if 'error' in data:
+                print(f"{dataset_type:<12} {'ERROR':<12} {'-':<15} {'-':<15} {'-':<15} {'❌':<10}")
+            else:
+                sequences = f"{data.get('count', 0):,}"
+                shape = str(data.get('shape', (0, 0, 0))[1:])
+                rewards = str(data.get('rewards_distribution', {}))
+                labels = str(len(data.get('labels_distribution', {})))
+                status = "✅" if data.get('all_checks_passed', False) else "❌"
+                
+                print(f"{dataset_type:<12} {sequences:<12} {shape:<15} {rewards[:12]:<15} {labels:<15} {status:<10}")
+        
+        # Graphs Summary
+        print("\n🔗 GRAPH STRUCTURES SUMMARY")
+        print("-" * 50)
+        graph_results = self.verification_results.get('graphs', {})
+        
+        headers = ["Dataset", "Nodes", "Edges", "Features", "Weight Range", "Status"]
+        print(f"{headers[0]:<12} {headers[1]:<8} {headers[2]:<8} {headers[3]:<10} {headers[4]:<15} {headers[5]:<10}")
+        print("-" * 60)
+        
+        for dataset_type in ['training', 'validation', 'test']:
+            data = graph_results.get(dataset_type, {})
+            if 'error' in data:
+                print(f"{dataset_type:<12} {'ERROR':<8} {'-':<8} {'-':<10} {'-':<15} {'❌':<10}")
+            else:
+                nodes = data.get('nodes_count', 0)
+                edges = data.get('edges_count', 0)
+                features = data.get('features_dim', 0)
+                weight_range = f"{data.get('edge_weight_min', 0):.1f}-{data.get('edge_weight_max', 0):.1f}"
+                status = "✅" if data.get('all_checks_passed', False) else "❌"
+                
+                print(f"{dataset_type:<12} {nodes:<8} {edges:<8} {features:<10} {weight_range:<15} {status:<10}")
+        
+        # Overall Status
+        print("\n🎯 OVERALL VERIFICATION STATUS")
+        print("-" * 30)
+        
+        all_sequence_checks = all(
+            data.get('all_checks_passed', False) 
+            for data in seq_results.values() 
+            if 'error' not in data
+        )
+        
+        all_graph_checks = all(
+            data.get('all_checks_passed', False) 
+            for data in graph_results.values() 
+            if 'error' not in data
+        )
+        
+        integrity_checks = self.verification_results.get('integrity', {}).get('cross_validation', {})
+        all_integrity_checks = all(
+            all(checks.values()) 
+            for checks in integrity_checks.values() 
+            if isinstance(checks, dict)
+        )
+        
+        print(f"Sequences: {'✅ ALL PASSED' if all_sequence_checks else '❌ ISSUES DETECTED'}")
+        print(f"Graphs:    {'✅ ALL PASSED' if all_graph_checks else '❌ ISSUES DETECTED'}")
+        print(f"Integrity: {'✅ ALL PASSED' if all_integrity_checks else '❌ ISSUES DETECTED'}")
+        
+        if all_sequence_checks and all_graph_checks and all_integrity_checks:
+            print("\n🎉 ALL VERIFICATIONS PASSED! HPDML DATA IS READY FOR TRAINING! 🎉")
+        else:
+            print("\n⚠️  SOME VERIFICATIONS FAILED! PLEASE CHECK THE ISSUES ABOVE!")
+    
+    def create_visualizations(self):
+        """Create verification visualizations"""
+        print("\n📈 CREATING VERIFICATION VISUALIZATIONS...")
+        
+        try:
+            # Create visualization directory
+            viz_dir = self.data_dir / 'verification_plots'
+            viz_dir.mkdir(exist_ok=True)
+            
+            # Sequence statistics visualization
+            self._plot_sequence_stats(viz_dir)
+            
+            # Graph statistics visualization  
+            self._plot_graph_stats(viz_dir)
+            
+            print(f"✅ Visualizations saved to: {viz_dir}")
+            
+        except Exception as e:
+            print(f"❌ Visualization error: {e}")
+    
+    def _plot_sequence_stats(self, output_dir: Path):
+        """Plot sequence statistics"""
+        seq_results = self.verification_results.get('sequences', {})
+        
+        fig, axes = plt.subplots(2, 2, figsize=(15, 12))
+        fig.suptitle('HPDML Sequence Verification Analysis', fontsize=16, fontweight='bold')
+        
+        # Sequence counts
+        datasets = []
+        counts = []
+        for dataset_type in ['training', 'validation', 'test']:
+            data = seq_results.get(dataset_type, {})
+            if 'error' not in data:
+                datasets.append(dataset_type)
+                counts.append(data.get('count', 0))
+        
+        axes[0, 0].bar(datasets, counts, color=['#2E86AB', '#A23B72', '#F18F01'])
+        axes[0, 0].set_title('Sequence Counts by Dataset')
+        axes[0, 0].set_ylabel('Number of Sequences')
+        for i, v in enumerate(counts):
+            axes[0, 0].text(i, v, f'{v:,}', ha='center', va='bottom')
+        
+        # Reward distribution
+        reward_data = {}
+        for dataset_type in ['training', 'validation', 'test']:
+            data = seq_results.get(dataset_type, {})
+            if 'error' not in data:
+                reward_data[dataset_type] = data.get('rewards_distribution', {})
+        
+        if reward_data:
+            reward_df = pd.DataFrame(reward_data).fillna(0)
+            reward_df.plot(kind='bar', ax=axes[0, 1], color=['#2E86AB', '#A23B72', '#F18F01'])
+            axes[0, 1].set_title('Reward Distribution by Dataset')
+            axes[0, 1].set_ylabel('Count')
+            axes[0, 1].legend(title='Dataset')
+        
+        # Feature statistics
+        stats_data = []
+        for dataset_type in ['training', 'validation', 'test']:
+            data = seq_results.get(dataset_type, {})
+            if 'error' not in data:
+                stats_data.append({
+                    'dataset': dataset_type,
+                    'min': data.get('min_value', 0),
+                    'max': data.get('max_value', 0),
+                    'mean': data.get('mean_value', 0),
+                    'std': data.get('std_value', 0)
+                })
+        
+        if stats_data:
+            stats_df = pd.DataFrame(stats_data)
+            stats_df.set_index('dataset')[['min', 'max', 'mean']].plot(kind='bar', ax=axes[1, 0])
+            axes[1, 0].set_title('Feature Value Statistics')
+            axes[1, 0].set_ylabel('Value')
+        
+        # Compliance status
+        compliance_data = []
+        for dataset_type in ['training', 'validation', 'test']:
+            data = seq_results.get(dataset_type, {})
+            if 'error' not in data:
+                compliance_data.append({
+                    'dataset': dataset_type,
+                    'passed': data.get('all_checks_passed', False)
+                })
+        
+        if compliance_data:
+            comp_df = pd.DataFrame(compliance_data)
+            colors = ['#28A745' if passed else '#DC3545' for passed in comp_df['passed']]
+            axes[1, 1].bar(comp_df['dataset'], [1] * len(comp_df), color=colors)
+            axes[1, 1].set_title('Compliance Status')
+            axes[1, 1].set_ylabel('Status (1=Passed)')
+            axes[1, 1].set_ylim(0, 1.2)
+            for i, (dataset, passed) in enumerate(zip(comp_df['dataset'], comp_df['passed'])):
+                status = "PASS" if passed else "FAIL"
+                axes[1, 1].text(i, 0.5, status, ha='center', va='center', fontweight='bold', color='white')
+        
+        plt.tight_layout()
+        plt.savefig(output_dir / 'sequence_verification.png', dpi=300, bbox_inches='tight')
+        plt.close()
+    
+    def _plot_graph_stats(self, output_dir: Path):
+        """Plot graph statistics"""
+        graph_results = self.verification_results.get('graphs', {})
+        
+        fig, axes = plt.subplots(2, 2, figsize=(15, 12))
+        fig.suptitle('HPDML Graph Structure Verification Analysis', fontsize=16, fontweight='bold')
+        
+        # Graph sizes
+        datasets = []
+        nodes = []
+        edges = []
+        for dataset_type in ['training', 'validation', 'test']:
+            data = graph_results.get(dataset_type, {})
+            if 'error' not in data:
+                datasets.append(dataset_type)
+                nodes.append(data.get('nodes_count', 0))
+                edges.append(data.get('edges_count', 0))
+        
+        x = np.arange(len(datasets))
+        width = 0.35
+        axes[0, 0].bar(x - width/2, nodes, width, label='Nodes', color='#2E86AB')
+        axes[0, 0].bar(x + width/2, edges, width, label='Edges', color='#A23B72')
+        axes[0, 0].set_title('Graph Structure Sizes')
+        axes[0, 0].set_ylabel('Count')
+        axes[0, 0].set_xticks(x)
+        axes[0, 0].set_xticklabels(datasets)
+        axes[0, 0].legend()
+        
+        # Edge weight distribution
+        weight_data = {}
+        for dataset_type in ['training', 'validation', 'test']:
+            data = graph_results.get(dataset_type, {})
+            if 'error' not in data:
+                weight_data[dataset_type] = {
+                    'min': data.get('edge_weight_min', 0),
+                    'max': data.get('edge_weight_max', 0),
+                    'mean': data.get('edge_weight_mean', 0)
+                }
+        
+        if weight_data:
+            weight_df = pd.DataFrame(weight_data).T
+            weight_df.plot(kind='bar', ax=axes[0, 1], color=['#FF6B6B', '#4ECDC4', '#45B7D1'])
+            axes[0, 1].set_title('Edge Weight Statistics')
+            axes[0, 1].set_ylabel('Weight Value')
+            axes[0, 1].axhline(y=1.0, color='red', linestyle='--', alpha=0.7, label='Min Required')
+            axes[0, 1].axhline(y=9.0, color='blue', linestyle='--', alpha=0.7, label='Max Required')
+            axes[0, 1].legend()
+        
+        # Graph density
+        density_data = []
+        for dataset_type in ['training', 'validation', 'test']:
+            data = graph_results.get(dataset_type, {})
+            if 'error' not in data:
+                density_data.append({
+                    'dataset': dataset_type,
+                    'density': data.get('graph_density', 0)
+                })
+        
+        if density_data:
+            density_df = pd.DataFrame(density_data)
+            axes[1, 0].bar(density_df['dataset'], density_df['density'], color=['#2E86AB', '#A23B72', '#F18F01'])
+            axes[1, 0].set_title('Graph Density')
+            axes[1, 0].set_ylabel('Density')
+        
+        # Compliance status
+        compliance_data = []
+        for dataset_type in ['training', 'validation', 'test']:
+            data = graph_results.get(dataset_type, {})
+            if 'error' not in data:
+                compliance_data.append({
+                    'dataset': dataset_type,
+                    'passed': data.get('all_checks_passed', False)
+                })
+        
+        if compliance_data:
+            comp_df = pd.DataFrame(compliance_data)
+            colors = ['#28A745' if passed else '#DC3545' for passed in comp_df['passed']]
+            axes[1, 1].bar(comp_df['dataset'], [1] * len(comp_df), color=colors)
+            axes[1, 1].set_title('Table 3.6 Compliance Status')
+            axes[1, 1].set_ylabel('Status (1=Compliant)')
+            axes[1, 1].set_ylim(0, 1.2)
+            for i, (dataset, passed) in enumerate(zip(comp_df['dataset'], comp_df['passed'])):
+                status = "COMPLIANT" if passed else "NON-COMPLIANT"
+                axes[1, 1].text(i, 0.5, status, ha='center', va='center', fontweight='bold', 
+                               color='white', fontsize=8)
+        
+        plt.tight_layout()
+        plt.savefig(output_dir / 'graph_verification.png', dpi=300, bbox_inches='tight')
+        plt.close()
+
+    def save_verification_report(self):
+        """Save detailed verification report"""
+        report_path = self.data_dir / 'hpdml_verification_report.json'
+        
+        with open(report_path, 'w') as f:
+            json.dump(self.verification_results, f, indent=2, default=str)
+        
+        print(f"\n💾 Detailed verification report saved: {report_path}")
+
+def main():
+    """Main verification execution"""
+    print("🎯 HPDML DATA VERIFICATION SCRIPT")
+    print("Section 3.3.3.6 Compliance Check")
+    print("=" * 70)
+    
+    try:
+        # Initialize verifier
+        verifier = HPDMLDataVerifier(data_dir="./")
+        
+        # Run all verifications
+        verifier.verify_sequences()
+        verifier.verify_graphs() 
+        verifier.verify_data_integrity()
+        
+        # Generate reports and visualizations
+        verifier.generate_summary_report()
+        verifier.create_visualizations()
+        verifier.save_verification_report()
+        
+        print("\n✅ VERIFICATION COMPLETED SUCCESSFULLY!")
+        
+    except Exception as e:
+        print(f"❌ Verification failed: {e}")
+        import traceback
+        traceback.print_exc()
+
+if __name__ == "__main__":
+    main()

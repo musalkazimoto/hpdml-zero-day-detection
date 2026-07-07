@@ -1,0 +1,46 @@
+# Virtual Environment (MOST IMPORTANT)
+ZeroDay/
+venv/
+ENV/
+env/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.so
+*.dylib
+*.dll
+
+# Model files
+*.pth
+*.h5
+*.pt
+
+# Data files
+*.csv
+*.pkl
+*.json
+*.log
+*.tmp
+*.bak
+
+# Large image files (keep only important ones)
+*.jpg
+*.jpeg
+*.png
+!confusion_matrix_hpdl.png
+!training_validation_curves.jpeg
+!roc_curves_smooth.png
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*.swo
+
+# IDE
+.vscode/
+.idea/
+*.iml

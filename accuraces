@@ -1,0 +1,71 @@
+import matplotlib.pyplot as plt
+
+# Data
+categories = ['99%+', '96-98%', '90-95%', '80-89%', 'Below 80%']
+counts = [18, 5, 3, 2, 3]
+colors = ['#1B4965', '#5FA8D3', '#90C8E8', '#FFB347', '#E63946']
+
+# Create figure with extra space for the legend on the right
+fig, ax = plt.subplots(figsize=(14, 10))
+fig.patch.set_facecolor('white')
+
+# Pie chart with hole
+wedges, texts, autotexts = ax.pie(
+    counts,
+    labels=categories,
+    colors=colors,
+    autopct=lambda pct: f'{pct:.1f}%\n({int(round(pct/100*sum(counts)))} studies)',
+    startangle=90,
+    pctdistance=0.70,
+    labeldistance=1.25,
+    wedgeprops={'edgecolor': 'white', 'linewidth': 3},
+    textprops={'fontsize': 16, 'fontweight': 'bold', 'color': '#1B4965'}
+)
+
+# Increase category label font size (outside the chart)
+for text in texts:
+    text.set_fontsize(18)
+    text.set_fontweight('bold')
+    text.set_color('#1B4965')
+
+# Increase percentage label font size (inside the chart)
+for autotext in autotexts:
+    autotext.set_fontsize(18)
+    autotext.set_fontweight('bold')
+    autotext.set_color('white')  # White for better contrast inside colored slices
+    autotext.set_ha('center')
+    autotext.set_va('center')
+
+# Add white circle for donut effect
+centre_circle = plt.Circle((0, 0), 0.45, fc='white', edgecolor='#1B4965', linewidth=2)
+ax.add_artist(centre_circle)
+
+# Add center text
+ax.text(0, 0, '31\nStudies', ha='center', va='center',
+        fontsize=22, fontweight='bold', color='#1B4965', linespacing=1.3)
+
+# Move the pie chart slightly to the left to make room for legend
+ax.set_position([0.05, 0.1, 0.68, 0.80])
+
+# Add legend on the right side (outside the chart)
+legend_labels = [f'{cat}: {cnt} studies' for cat, cnt in zip(categories, counts)]
+ax.legend(wedges, legend_labels, title='Accuracy Range',
+          loc='center left', bbox_to_anchor=(1.05, 0.5),
+          fontsize=14, title_fontsize=16, frameon=True, shadow=False)
+
+
+plt.tight_layout()
+
+# Save as JPEG (800 DPI)
+plt.savefig('/mnt/g/HPDML/zero-day-research/accuracy_donut_chart_clean.jpg',
+            dpi=800, bbox_inches='tight', format='jpg', facecolor='white')
+
+# Save as PDF
+plt.savefig('/mnt/g/HPDML/zero-day-research/accuracy_donut_chart_clean.pdf',
+            bbox_inches='tight', facecolor='white')
+
+plt.close()
+
+print("Donut chart with labels inside saved successfully!")
+print("JPEG (800 DPI): /mnt/g/HPDML/zero-day-research/accuracy_donut_chart_clean.jpg")
+print("PDF: /mnt/g/HPDML/zero-day-research/accuracy_donut_chart_clean.pdf")
