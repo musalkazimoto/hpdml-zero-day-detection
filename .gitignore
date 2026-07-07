@@ -1,10 +1,17 @@
-# Virtual Environment (MOST IMPORTANT)
+# ============================================================
+# VIRTUAL ENVIRONMENT (MOST IMPORTANT)
+# ============================================================
 ZeroDay/
 venv/
 ENV/
 env/
+.venv/
+envs/
+pyenv/
 
-# Python
+# ============================================================
+# PYTHON
+# ============================================================
 __pycache__/
 *.pyc
 *.pyo
@@ -12,35 +19,177 @@ __pycache__/
 *.so
 *.dylib
 *.dll
+*.egg-info/
+*.egg
+dist/
+build/
+*.egg-info/
+*.spec
+*.manifest
+*.def
 
-# Model files
+# ============================================================
+# MODEL FILES (Large)
+# ============================================================
 *.pth
 *.h5
 *.pt
+*.ckpt
+*.pb
+*.onnx
+*.model
+*.weights
 
-# Data files
+# ============================================================
+# DATA FILES (Large)
+# ============================================================
 *.csv
 *.pkl
+*.pickle
 *.json
 *.log
 *.tmp
 *.bak
+*.db
+*.sqlite
+*.sqlite3
+*.parquet
+*.feather
 
-# Large image files (keep only important ones)
+# ============================================================
+# IMAGES (Keep only important ones)
+# ============================================================
 *.jpg
 *.jpeg
 *.png
+*.gif
+*.bmp
+*.tiff
+*.tif
+*.svg
+*.eps
+
+# Keep only these important figures
 !confusion_matrix_hpdl.png
 !training_validation_curves.jpeg
 !roc_curves_smooth.png
+!figure_1_framework_performance.png
+!figure_accuracy_epsilon.png
+!figure_reward_improvement.png
 
-# Temporary files
+# ============================================================
+# GENERATED OUTPUTS (Large)
+# ============================================================
+media/
+sequences/
+table3_compliant_sequences/
+table3_compliant_sequences_52/
+graphs/
+verification_plots/
+models/
+accuraces/
+Frequency/
+Benchmark/
+Dataset_Composition_Analyzer/
+
+# ============================================================
+# PDF AND DOCUMENT FILES
+# ============================================================
+*.pdf
+*.docx
+*.pptx
+*.xlsx
+
+# ============================================================
+# TEMPORARY FILES
+# ============================================================
 *.tmp
 *.bak
 *.swp
 *.swo
+*.~*
+*.orig
+*.rej
 
-# IDE
+# ============================================================
+# IDE / EDITOR
+# ============================================================
 .vscode/
 .idea/
 *.iml
+*.ipr
+*.iws
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ============================================================
+# WSL / WINDOWS SPECIFIC
+# ============================================================
+/mnt/
+C:\\*
+G:\\*
+*.lnk
+*.exe
+
+# ============================================================
+# JUPYTER NOTEBOOK
+# ============================================================
+.ipynb_checkpoints/
+*.ipynb
+!.ipynb
+
+# ============================================================
+# MANIM / ANIMATION
+# ============================================================
+media/
+*.mp4
+*.gif
+*.html
+!hpdml_animation.html
+
+# ============================================================
+# COMPRESSED FILES
+# ============================================================
+*.zip
+*.tar.gz
+*.tgz
+*.rar
+*.7z
+
+# ============================================================
+# ENVIRONMENT / CONFIGURATION
+# ============================================================
+.env
+.env.local
+.env.*.local
+*.local
+
+# ============================================================
+# TESTING / DEBUGGING
+# ============================================================
+test_*.py
+*_test.py
+*.test
+*.debug
+*.stderr
+*.stdout
+
+# ============================================================
+# LOGS
+# ============================================================
+*.log
+logs/
+*.out
+*.err
+
+# ============================================================
+# OTHER GENERATED FILES
+# ============================================================
+*.py[co]
+__pycache__/
+*.so
+*.dylib
+*.dll
